@@ -748,8 +748,11 @@ struct parlay_hash {
 	  if (s.buffer[i].equal(key)) {
 	    Entry new_e = constr(std::optional(s.buffer[i]));
 	    out_s.buffer[i] = new_e;
-	    if (b->sc(tag, out_s)) return g(s.buffer[i]);
-	    else {
+	    if (b->sc(tag, out_s)) {
+	      rtype r = g(s.buffer[i]);
+	      entries_->retire_entry(s.buffer[i]); // retire the replaced entry
+	      return r;
+	    } else {
 	      entries_->retire_entry(new_e);
 	      cont = true;
 	      break;
@@ -773,6 +776,7 @@ struct parlay_hash {
 	  if (new_head != nullptr) {
 	    if (b->sc(tag, state(s, new_head))) {// try to add to head of list
 	      rtype r = std::optional(g(updated->entry));
+	      entries_->retire_entry(updated->entry); // retire the replaced entry
 	      retire_list_n(old_head, list_len); // retire old list
 	      return r;
 	    } else retire_list_n(new_head, list_len);

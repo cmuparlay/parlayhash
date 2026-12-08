@@ -215,3 +215,18 @@ TEST(TestHash,TestMapUpsertWhileGrowing) {
   for (long k = 0; k < num_keys; k++)
     ASSERT_EQ(map.Find(k), std::optional<long>(rounds));
 }
+
+// Upserts on existing keys with indirect entries, which must retire
+// the replaced entries (run under a leak checker to detect leaks).
+TEST(TestHash,TestMapUpsertIndirect) {
+  constexpr long num_keys = 1000;
+  constexpr long rounds = 50;
+  parlay::parlay_unordered_map<long,std::string> map(10);
+  parallel_for(num_keys * rounds, [&] (long i) {
+    long k = i % num_keys;
+    map.Upsert(k, [] (const std::optional<std::string>& v) {
+      return v.has_value() ? *v + "x" : std::string("x");});});
+  ASSERT_EQ(map.size(), num_keys);
+  for (long k = 0; k < num_keys; k++)
+    ASSERT_EQ(map.Find(k), std::optional<std::string>(std::string(rounds, 'x')));
+}
